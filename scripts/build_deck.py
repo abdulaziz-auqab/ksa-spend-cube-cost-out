@@ -105,6 +105,198 @@ def svg_kraljic(cats: list) -> str:
     return "".join(out)
 
 
+def svg_harvey(pct: int, size: int = 15, color: str = "#0F172A") -> str:
+    r = size / 2 - 1.5
+    cx = cy = size / 2
+    inner = f'<circle cx="{cx}" cy="{cy}" r="{r:.1f}" fill="#FFFFFF" stroke="{color}" stroke-width="1.4"/>'
+    if pct >= 100:
+        inner = f'<circle cx="{cx}" cy="{cy}" r="{r:.1f}" fill="{color}" stroke="{color}" stroke-width="1.4"/>'
+    elif pct == 75:
+        inner += f'<path d="M{cx},{cy} L{cx},{cy-r} A{r},{r} 0 1,1 {cx-r},{cy} Z" fill="{color}"/>'
+    elif pct == 50:
+        inner += f'<path d="M{cx},{cy} L{cx},{cy-r} A{r},{r} 0 0,1 {cx},{cy+r} Z" fill="{color}"/>'
+    elif pct == 25:
+        inner += f'<path d="M{cx},{cy} L{cx},{cy-r} A{r},{r} 0 0,1 {cx+r},{cy} Z" fill="{color}"/>'
+    return f'<svg width="{size}" height="{size}" viewBox="0 0 {size} {size}" style="vertical-align:middle;display:inline-block;">{inner}</svg>'
+
+
+def svg_waterfall_mini(base: dict) -> str:
+    steps = base["waterfall"]
+    labels = {
+        "gross": "Gross",
+        "maverick": "Mav.",
+        "tail": "Tail",
+        "price": "Price",
+        "lcgpa": "LCGPA",
+        "net": "Net",
+    }
+    max_v = max(100.0, base["kpis"]["grossSpendM"] * 1.12)
+    w, h = 380, 175
+    pl, pr, pt, pb = 14, 12, 22, 28
+    cw, ch = w - pl - pr, h - pt - pb
+    sw = cw / len(steps)
+    bw = 36
+
+    def yp(v):
+        return pt + ch - (max(0.0, v) / max_v) * ch
+
+    out = [f'<svg viewBox="0 0 {w} {h}" style="width:100%;height:auto;display:block;">']
+    for idx, st in enumerate(steps):
+        cx = pl + idx * sw + sw / 2
+        x = cx - bw / 2
+        top = yp(max(st["start"], st["end"]))
+        bot = yp(min(st["start"], st["end"]))
+        bh = max(4, bot - top)
+        col = "#0F172A" if st["type"] == "total" else ("#0F766E" if st["type"] == "delta" else "#059669")
+        if idx > 0:
+            prev = steps[idx - 1]
+            py = yp(prev["start"] if prev["type"] == "delta" else prev["end"])
+            px = pl + (idx - 1) * sw + sw / 2 + bw / 2
+            out.append(f'<line x1="{px:.1f}" y1="{py:.1f}" x2="{x:.1f}" y2="{py:.1f}" stroke="#CBD5E1" stroke-dasharray="2,2"/>')
+        out.append(f'<rect x="{x:.1f}" y="{top:.1f}" width="{bw}" height="{bh:.1f}" rx="3" fill="{col}"/>')
+        out.append(f'<text x="{cx:.1f}" y="{top-5:.1f}" text-anchor="middle" font-size="8.5" font-weight="700" fill="{col}">{st["value"]:.1f}M</text>')
+        out.append(f'<text x="{cx:.1f}" y="{h-10}" text-anchor="middle" font-size="8.5" font-weight="600" fill="#475569">{e(labels[st["key"]])}</text>')
+    out.append("</svg>")
+    return "".join(out)
+
+
+def svg_spend_sankey(base: dict) -> str:
+    cats = base.get("allCategories") or base.get("categories") or []
+    quad_meta = [
+        ("Leverage", "#0F766E"),
+        ("Strategic", "#0F172A"),
+        ("Bottleneck", "#92400E"),
+        ("Non-Critical", "#047857"),
+    ]
+    q_data = []
+    for qname, col in quad_meta:
+        lst = [c for c in cats if c["quadrant"] == qname]
+        sp = sum(c["spendM"] for c in lst)
+        mav = sum(c["maverickM"] for c in lst)
+        sav = sum(c["totalSavingsM"] for c in lst)
+        mav_sav = sum(min(c["maverickM"], c.get("mavSavingsM", 0)) for c in lst)
+        comp = max(0.0, sp - mav)
+        comp_sav = min(comp, max(0.0, sav - mav_sav))
+        q_data.append({"name": qname, "col": col, "spend": sp, "comp": comp, "mav": mav, "sav": sav, "mav_sav": mav_sav, "comp_sav": comp_sav})
+
+    tot_spend = max(1.0, sum(q["spend"] for q in q_data))
+    tot_comp = sum(q["comp"] for q in q_data)
+    tot_mav = sum(q["mav"] for q in q_data)
+    tot_sav = sum(q["sav"] for q in q_data)
+    tot_net = max(0.0, tot_spend - tot_sav)
+    comp_sav_tot = sum(q["comp_sav"] for q in q_data)
+    mav_sav_tot = sum(q["mav_sav"] for q in q_data)
+
+    w, h = 920, 175
+    lx, mx, rx, nw = 165, 450, 725, 18
+    scale = 122.0 / tot_spend
+
+    q_pos = {}
+    cy = 10.0
+    for q in q_data:
+        bh = max(14.0, q["spend"] * scale)
+        q_pos[q["name"]] = {"y": cy, "h": bh, "cur": cy, "q": q}
+        cy += bh + 9.0
+
+    mid_nodes = [
+        {"key": "comp", "label": "Contract-Compliant Spend", "val": tot_comp, "col": "#0F766E"},
+        {"key": "mav", "label": "Maverick Off-Contract", "val": tot_mav, "col": "#92400E"},
+    ]
+    m_pos = {}
+    cy = 14.0
+    for m in mid_nodes:
+        bh = max(18.0, m["val"] * scale)
+        m_pos[m["key"]] = {"y": cy, "h": bh, "inCur": cy, "outCur": cy, "m": m}
+        cy += bh + 18.0
+
+    out_nodes = [
+        {"key": "net", "label": "Net Optimized Spend", "val": tot_net, "col": "#0F172A"},
+        {"key": "sav", "label": "Addressable Cost-Out", "val": tot_sav, "col": "#047857"},
+    ]
+    o_pos = {}
+    cy = 14.0
+    for o in out_nodes:
+        bh = max(16.0, o["val"] * scale)
+        o_pos[o["key"]] = {"y": cy, "h": bh, "cur": cy, "o": o}
+        cy += bh + 18.0
+
+    def ribbon(x0, y0, h0, x1, y1, h1, col, op=0.30):
+        mx1, mx2 = x0 + (x1 - x0) * 0.45, x1 - (x1 - x0) * 0.45
+        return f'<path d="M{x0:.1f},{y0:.1f} C{mx1:.1f},{y0:.1f} {mx2:.1f},{y1:.1f} {x1:.1f},{y1:.1f} L{x1:.1f},{y1+h1:.1f} C{mx2:.1f},{y1+h1:.1f} {mx1:.1f},{y0+h0:.1f} {x0:.1f},{y0+h0:.1f} Z" fill="{col}" fill-opacity="{op}"/>'
+
+    out = [f'<svg viewBox="0 0 {w} {h}" style="width:100%;height:auto;display:block;">']
+    for q in q_data:
+        qp = q_pos[q["name"]]
+        for mkey, val in [("comp", q["comp"]), ("mav", q["mav"])]:
+            mp = m_pos[mkey]
+            rh = max(2.5, val * scale)
+            out.append(ribbon(lx + nw, qp["cur"], rh, mx, mp["inCur"], rh, mp["m"]["col"]))
+            qp["cur"] += rh
+            mp["inCur"] += rh
+
+    for mkey, okey, val, col in [
+        ("comp", "net", tot_comp - comp_sav_tot, "#0F766E"),
+        ("comp", "sav", comp_sav_tot, "#047857"),
+        ("mav", "net", tot_mav - mav_sav_tot, "#92400E"),
+        ("mav", "sav", mav_sav_tot, "#047857"),
+    ]:
+        if val <= 0.1:
+            continue
+        mp, op = m_pos[mkey], o_pos[okey]
+        rh = max(2.5, val * scale)
+        out.append(ribbon(mx + nw, mp["outCur"], rh, rx, op["cur"], rh, col))
+        mp["outCur"] += rh
+        op["cur"] += rh
+
+    for q in q_data:
+        qp = q_pos[q["name"]]
+        out.append(f'<rect x="{lx}" y="{qp["y"]:.1f}" width="{nw}" height="{qp["h"]:.1f}" rx="4" fill="{q["col"]}"/>')
+        out.append(f'<text x="{lx-8}" y="{qp["y"]+qp["h"]/2-2:.1f}" text-anchor="end" font-size="9.5" font-weight="700" fill="#0F172A">{q["name"]}</text>')
+        out.append(f'<text x="{lx-8}" y="{qp["y"]+qp["h"]/2+9:.1f}" text-anchor="end" font-size="8.5" fill="#475569">SAR {q["spend"]:.1f}M</text>')
+
+    for m in mid_nodes:
+        mp = m_pos[m["key"]]
+        my = mp["y"] + mp["h"] / 2
+        out.append(f'<rect x="{mx}" y="{mp["y"]:.1f}" width="{nw}" height="{mp["h"]:.1f}" rx="4" fill="{m["col"]}"/>')
+        out.append(f'<rect x="{mx+nw/2-78:.1f}" y="{my-14:.1f}" width="156" height="28" rx="6" fill="#FFFFFF" fill-opacity="0.95" stroke="#CBD5E1"/>')
+        out.append(f'<text x="{mx+nw/2}" y="{my-2:.1f}" text-anchor="middle" font-size="9.2" font-weight="700" fill="#0F172A">{e(m["label"])}</text>')
+        out.append(f'<text x="{mx+nw/2}" y="{my+9:.1f}" text-anchor="middle" font-size="8.8" font-weight="700" fill="{m["col"]}">SAR {m["val"]:.1f}M ({round(m["val"]/tot_spend*100)}%)</text>')
+
+    for o in out_nodes:
+        op = o_pos[o["key"]]
+        oy = op["y"] + op["h"] / 2
+        out.append(f'<rect x="{rx}" y="{op["y"]:.1f}" width="{nw}" height="{op["h"]:.1f}" rx="4" fill="{o["col"]}"/>')
+        out.append(f'<text x="{rx+nw+8}" y="{oy-2:.1f}" text-anchor="start" font-size="9.5" font-weight="700" fill="#0F172A">{e(o["label"])}</text>')
+        out.append(f'<text x="{rx+nw+8}" y="{oy+9:.1f}" text-anchor="start" font-size="9" font-weight="700" fill="{o["col"]}">SAR {o["val"]:.1f}M ({round(o["val"]/tot_spend*100)}%)</text>')
+
+    out.append("</svg>")
+    return "".join(out)
+
+
+def svg_chevrons() -> str:
+    w, h = 920, 48
+    waves = [
+        ("WAVE 1 · WEEKS 1–4", "Maverick Freeze & Regional RFPs", "#0F766E"),
+        ("WAVE 2 · WEEKS 5–10", "Tail E-Catalogs & Rate Cards", "#0F172A"),
+        ("WAVE 3 · WEEKS 11–16", "Strategic SLAs & LCGPA Shifts", "#047857"),
+    ]
+    cw, gap, tip = 296, 12, 16
+    out = [f'<svg viewBox="0 0 {w} {h}" style="width:100%;height:auto;display:block;margin-bottom:4px;">']
+    for idx, (tag, sub, col) in enumerate(waves):
+        x = idx * (cw + gap)
+        pts = (
+            f"{x},0 {x+cw},0 {x+cw+tip},{h/2} {x+cw},{h} {x},{h}"
+            if idx == 0 else
+            f"{x},0 {x+cw},0 {x+cw+tip},{h/2} {x+cw},{h} {x},{h} {x+tip},{h/2}"
+        )
+        out.append(f'<polygon points="{pts}" fill="{col}"/>')
+        tx = x + (22 if idx == 0 else 32)
+        out.append(f'<text x="{tx}" y="19" font-size="10" font-weight="700" fill="#FFFFFF">{e(tag)}</text>')
+        out.append(f'<text x="{tx}" y="35" font-size="9.5" fill="#E2E8F0">{e(sub)}</text>')
+    out.append("</svg>")
+    return "".join(out)
+
+
 def slide_wrap(num: int, kicker: str, title: str, body: str) -> str:
     return f"""
     <section class="slide">
@@ -129,10 +321,14 @@ def build_html(data: dict, models: dict) -> str:
     .slide { width: 338.67mm; height: 190.5mm; padding: 13mm 16mm 10mm; position: relative; overflow: hidden; page-break-after: always; display: flex; flex-direction: column; justify-content: space-between; background: #fff; }
     .slide:last-child { page-break-after: auto; }
     .cover {
-      background-color: #0F172A;
-      background-image: linear-gradient(96deg, rgba(15,23,42,0.94) 0%, rgba(15,23,42,0.80) 56%, rgba(15,118,110,0.52) 100%), url('../assets/hero-spend-supply.jpg');
-      background-size: cover; background-position: center; color: #fff; justify-content: center; padding: 20mm 22mm;
+      background-color: #020617;
+      background-image: linear-gradient(96deg, rgba(2,6,23,0.92) 0%, rgba(2,6,23,0.68) 54%, rgba(2,6,23,0.22) 100%), url('../assets/earth-night-capture.jpg');
+      background-size: cover; background-position: center; color: #fff; justify-content: space-between; padding: 18mm 22mm 14mm;
     }
+    .cover-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+    .cover-kpi { background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 8px; padding: 8px 12px; }
+    .cover-kpi small { display: block; font-size: 7.5pt; color: #94A3B8; text-transform: uppercase; letter-spacing: 0.05em; }
+    .cover-kpi strong { font-size: 14pt; color: #FFFFFF; }
     .cover-tag { display: inline-block; padding: 4px 12px; border: 1px solid rgba(255,255,255,0.35); border-radius: 999px; font-size: 10.5pt; font-weight: 600; margin-bottom: 14px; color: #99F6E4; }
     .cover h1 { font-size: 31pt; line-height: 1.15; margin: 0 0 12px; font-weight: 700; max-width: 84%; }
     .cover p { font-size: 13.5pt; color: #CBD5E1; max-width: 78%; line-height: 1.5; margin: 0 0 26px; }
@@ -157,54 +353,71 @@ def build_html(data: dict, models: dict) -> str:
     .p-tl { background: #F0FDFA; color: #0F766E; } .p-cp { background: #FFF7ED; color: #C2410C; } .p-em { background: #ECFDF5; color: #059669; }
     ul.clean { margin: 4px 0 0; padding-left: 16px; display: grid; gap: 5px; font-size: 9.5pt; color: #334155; }
     .num { font-variant-numeric: tabular-nums; }
+    table.tbl-compact th, table.tbl-compact td { padding: 3.2px 7px; font-size: 7.9pt; }
     """
 
     slides = []
     slides.append(f"""
     <section class="slide cover">
-      <div>
+      <div style="margin-top:8mm;">
         <div class="cover-tag">KSA SPEND CUBE &amp; COST-OUT DIAGNOSTIC · ILLUSTRATIVE SYNTHETIC KSA DATASET</div>
         <h1>Unlocking SAR {k['totalSavingsM']:.1f}M in Addressable Procurement Cost-Out</h1>
         <p>A 10,000-purchase-order diagnostic across SAR {k['grossSpendM']:.1f}M spend, 8 categories, and 185 suppliers — integrating Kraljic 2×2 sourcing strategies, Maverick spend clawback, and LCGPA local content uplift.</p>
+      </div>
+      <div>
+        <div class="cover-kpis">
+          <div class="cover-kpi"><small>Analyzed Gross Spend</small><strong class="num">SAR {k['grossSpendM']:.1f}M</strong></div>
+          <div class="cover-kpi"><small>Maverick Off-Contract</small><strong class="num" style="color:#FBBF24;">SAR {k['maverickM']:.1f}M ({k['maverickPct']}%)</strong></div>
+          <div class="cover-kpi"><small>Addressable Cost-Out</small><strong class="num" style="color:#34D399;">SAR {k['totalSavingsM']:.1f}M ({k['savingsPct']}%)</strong></div>
+          <div class="cover-kpi"><small>LCGPA Target Mandate</small><strong class="num">{k['baseLcgpaPct']}% → {k['simLcgpaPct']}%</strong></div>
+        </div>
         <div class="cover-meta">
           <div><strong>Prepared by</strong><br>Abdulaziz Auqab Alharbi</div>
-          <div><strong>Scope</strong><br>10,000 Synthetic POs · 4 KSA Regions</div>
-          <div><strong>Visuals</strong><br>Conceptual Visuals · Seed 203002</div>
-          <div><strong>Contact</strong><br>abdulaziz.au.alharbi@gmail.com</div>
+          <div><strong>Profile</strong><br>Business Administration Graduate · KSA Ops &amp; Analytics</div>
+          <div><strong>Scope</strong><br>10,000 Synthetic POs · Seed 203002</div>
+          <div><strong>Visual</strong><br>Conceptual Visual · WebGL2 Night Supply Network (NASA Black Marble)</div>
         </div>
       </div>
     </section>
     """)
 
-    slides.append(slide_wrap(2, "Executive Summary · Answer-First", f"SAR {k['maverickM']:.1f}M ({k['maverickPct']}%) of spend sits off-contract; Wave 1–3 levers capture SAR {k['totalSavingsM']:.1f}M ({k['savingsPct']}%) cost-out", f"""
+    slides.append(slide_wrap(2, "Executive Tear Sheet · Answer-First", f"SAR {k['maverickM']:.1f}M ({k['maverickPct']}%) of spend sits off-contract; Wave 1–3 levers capture SAR {k['totalSavingsM']:.1f}M ({k['savingsPct']}%) cost-out", f"""
     <div class="grid-4">
-      <div class="box b-sl"><div style="font-size:9pt;color:#475569;font-weight:600;">Analyzed Gross Spend</div><div class="big-num num">SAR {k['grossSpendM']:.1f}M</div><div style="font-size:8.5pt;color:#64748B;">10,000 POs · 185 vendors</div></div>
-      <div class="box b-cop"><div style="font-size:9pt;color:#475569;font-weight:600;">Maverick Off-Contract</div><div class="big-num num" style="color:#C2410C;">SAR {k['maverickM']:.1f}M</div><div style="font-size:8.5pt;color:#64748B;">{k['maverickPct']}% outside framework</div></div>
-      <div class="box b-em"><div style="font-size:9pt;color:#475569;font-weight:600;">Addressable Cost-Out</div><div class="big-num num" style="color:#059669;">SAR {k['totalSavingsM']:.1f}M</div><div style="font-size:8.5pt;color:#64748B;">{k['savingsPct']}% net spend reduction</div></div>
-      <div class="box b-teal"><div style="font-size:9pt;color:#475569;font-weight:600;">LCGPA Target Lift</div><div class="big-num num" style="color:#0F766E;">{k['baseLcgpaPct']}% → {k['simLcgpaPct']}%</div><div style="font-size:8.5pt;color:#64748B;">Local Saudi supplier shift</div></div>
+      <div class="box b-sl"><div style="font-size:8.5pt;color:#475569;font-weight:600;">Analyzed Gross Spend</div><div class="big-num num">SAR {k['grossSpendM']:.1f}M</div><div style="font-size:8pt;color:#64748B;">10,000 POs · 185 vendors</div></div>
+      <div class="box b-cop"><div style="font-size:8.5pt;color:#475569;font-weight:600;">Maverick Off-Contract</div><div class="big-num num" style="color:#C2410C;">SAR {k['maverickM']:.1f}M</div><div style="font-size:8pt;color:#64748B;">{k['maverickPct']}% outside framework</div></div>
+      <div class="box b-em"><div style="font-size:8.5pt;color:#475569;font-weight:600;">Addressable Cost-Out</div><div class="big-num num" style="color:#059669;">SAR {k['totalSavingsM']:.1f}M</div><div style="font-size:8pt;color:#64748B;">{k['savingsPct']}% net spend reduction</div></div>
+      <div class="box b-teal"><div style="font-size:8.5pt;color:#475569;font-weight:600;">LCGPA Target Lift</div><div class="big-num num" style="color:#0F766E;">{k['baseLcgpaPct']}% → {k['simLcgpaPct']}%</div><div style="font-size:8pt;color:#64748B;">+SAR {k['localShiftM']:.1f}M Saudi shift</div></div>
     </div>
-    <div class="grid-2-eq">
-      <div class="box-white"><h3 style="margin:0 0 6px;font-size:11pt;color:#0F172A;">SCQA Framing</h3><ul class="clean">
+    <div style="display:grid;grid-template-columns:1.1fr 1.05fr 1fr;gap:11px;flex:1;">
+      <div class="box-white"><h3 style="margin:0 0 6px;font-size:10.5pt;color:#0F172A;">SCQA Framing</h3><ul class="clean" style="font-size:8.8pt;">
         <li><strong>Situation:</strong> SAR {k['grossSpendM']:.1f}M flows across 8 procurement categories and 4 Saudi regions.</li>
-        <li><strong>Complication:</strong> {k['maverickPct']}% maverick purchasing and {data['meta']['tailVendorCount']} tail vendors erode unit-price discipline.</li>
-        <li><strong>Question:</strong> Which sourcing waves maximize hard SAR savings while raising LCGPA compliance?</li>
-        <li><strong>Answer:</strong> Enforce ERP PO blocks in Wave 1 (FM &amp; MRO), consolidate tail catalogs in Wave 2, and re-index Strategic/Bottleneck SLAs in Wave 3.</li>
+        <li><strong>Complication:</strong> {k['maverickPct']}% maverick purchasing and {data['meta']['tailVendorCount']} tail vendors erode price discipline.</li>
+        <li><strong>Question:</strong> Which waves maximize hard SAR savings while raising LCGPA compliance?</li>
+        <li><strong>Answer:</strong> Freeze Wave 1 non-catalog POs (FM &amp; MRO), consolidate tail catalogs (Wave 2), and re-index SLAs (Wave 3).</li>
       </ul></div>
-      <div class="box-white"><h3 style="margin:0 0 6px;font-size:11pt;color:#0F172A;">3 Immediate CFO / CPO Actions</h3><ul class="clean">
-        <li><strong>1. Maverick Freeze:</strong> Block non-catalog POs &gt; SAR 25k to recover SAR {k['mavSavSumM']:.1f}M.</li>
+      <div class="box-white" style="display:flex;flex-direction:column;justify-content:space-between;">
+        <h3 style="margin:0 0 4px;font-size:10.5pt;color:#0F172A;">Executive Tear Sheet · Savings Bridge (SAR M)</h3>
+        {svg_waterfall_mini(base)}
+        <div style="font-size:8pt;color:#475569;border-top:1px solid #E2E8F0;padding-top:5px;">Net spend narrows cleanly to <strong>SAR {k['netSpendM']:.1f}M</strong> via four verified cost-out levers.</div>
+      </div>
+      <div class="box-white"><h3 style="margin:0 0 6px;font-size:10.5pt;color:#0F172A;">Top 3 CFO / CPO Actions</h3><ul class="clean" style="font-size:8.8pt;">
+        <li><strong>1. Maverick Freeze:</strong> Block non-catalog POs &gt; SAR 25k to recover SAR {k['mavSavSumM']:.1f}M immediately.</li>
         <li><strong>2. Regional Price Clawback:</strong> Harmonize MRO &amp; FM rate cards across 4 regions for SAR {k['priceSavSumM']:.1f}M.</li>
-        <li><strong>3. Tail Consolidation:</strong> Collapse 123 tail vendors into 2 national punchout catalogs (SAR {k['tailSavSumM']:.1f}M).</li>
+        <li><strong>3. Tail Consolidation:</strong> Collapse {data['meta']['tailVendorCount']} tail vendors into 2 punchout catalogs (SAR {k['tailSavSumM']:.1f}M).</li>
       </ul></div>
     </div>
     """))
 
     cat_rows = "".join(
-        f"<tr><td><strong>{c['id']}</strong></td><td>{e(c['name_en'])}</td><td><span class='pill p-tl'>{c['quadrant']}</span></td><td class='num'>{c['poCount']}</td><td class='num'>SAR {c['spendM']:.1f}M</td><td class='num'>{c['maverickPct']}%</td><td class='num'>{c['lcgpaPct']}%</td><td class='num' style='color:#059669;font-weight:700;'>SAR {c['totalSavingsM']:.1f}M</td></tr>"
+        f"<tr><td><strong>{c['id']}</strong></td><td>{e(c['name_en'])}</td><td><span class='pill p-tl'>{c['quadrant']}</span></td><td class='num'>{c['poCount']}</td><td class='num'>SAR {c['spendM']:.1f}M</td><td class='num'>{c['maverickPct']}%</td><td class='num' style='color:#059669;font-weight:700;'>SAR {c['totalSavingsM']:.1f}M</td></tr>"
         for c in cats
     )
-    slides.append(slide_wrap(3, "Spend Cube Baseline · 8 MECE Categories", "Two Leverage categories (FM & MRO) and Heavy Fleet account for 53% of spend and 62% of quick-win savings", f"""
-    <table><thead><tr><th>ID</th><th>Category</th><th>Kraljic</th><th>POs</th><th>Gross Spend</th><th>Maverick %</th><th>LCGPA %</th><th>Target Savings</th></tr></thead><tbody>{cat_rows}</tbody></table>
-    <div class="box"><strong>Key Insight:</strong> Categories CAT-03 (Facilities Management) and CAT-04 (Industrial MRO) combine high spend (SAR 156M combined) with 39%–46% maverick leakage, making them ideal Wave 1 targets.</div>
+    slides.append(slide_wrap(3, "Spend Flow Sankey · 8 MECE Categories", "Sankey spend attribution reveals 32% maverick leakage concentrating savings in FM, MRO, and Heavy Fleet", f"""
+    <div class="box-white" style="padding:6px 10px;">
+      <div style="font-size:8.8pt;font-weight:700;color:#0F172A;margin-bottom:2px;">End-to-End Spend Flow Sankey (Kraljic Quadrants → Discipline → Cost-Out)</div>
+      {svg_spend_sankey(base)}
+    </div>
+    <table class="tbl-compact"><thead><tr><th>ID</th><th>Category</th><th>Kraljic</th><th>POs</th><th>Gross Spend</th><th>Maverick %</th><th>Target Savings</th></tr></thead><tbody>{cat_rows}</tbody></table>
     """))
 
     slides.append(slide_wrap(4, "Savings Waterfall Bridge", f"Reconciled levers reduce gross spend from SAR {k['grossSpendM']:.1f}M to SAR {k['netSpendM']:.1f}M net ({k['savingsPct']}% cost-out)", f"""
@@ -216,11 +429,31 @@ def build_html(data: dict, models: dict) -> str:
     </div>
     """))
 
-    slides.append(slide_wrap(5, "Kraljic 2×2 Sourcing Portfolio", "Category placement dictates tailored levers: competitive re-tenders in Leverage vs. dual-sourcing in Bottleneck", f"""
-    <div class="box-white">{svg_kraljic(cats)}</div>
-    <div class="grid-2-eq">
-      <div class="box b-teal"><strong>Leverage &amp; Non-Critical (CAT-03, 04, 07, 08):</strong> High supplier availability enables aggressive e-auctions, catalog consolidation, and rapid Wave 1–2 savings.</div>
-      <div class="box b-cop"><strong>Strategic &amp; Bottleneck (CAT-01, 02, 05, 06):</strong> Focus on SLA indexing, enterprise license true-ups, and qualifying local LCGPA backup suppliers.</div>
+    slides.append(slide_wrap(5, "Kraljic 2×2 & Procurement Maturity", "Kraljic positioning guides tailored negotiation levers alongside structural ERP governance upgrades", f"""
+    <div style="display:grid;grid-template-columns:1.15fr 1fr;gap:12px;align-items:stretch;">
+      <div class="box-white" style="display:flex;flex-direction:column;justify-content:space-between;">
+        {svg_kraljic(cats)}
+        <div class="box" style="font-size:8.4pt;padding:7px 9px;margin-top:6px;">
+          <strong>Playbook Rule:</strong> Competitive e-auctions for <strong>Leverage</strong> (CAT-03, 04) vs. SLA indexing &amp; LCGPA dual-sourcing in <strong>Strategic/Bottleneck</strong> (CAT-01, 02, 05, 06).
+        </div>
+      </div>
+      <div class="box-white" style="display:flex;flex-direction:column;justify-content:space-between;">
+        <div>
+          <h3 style="margin:0 0 8px;color:#0F172A;font-size:10.5pt;">Procurement Capability Maturity (Harvey Balls)</h3>
+          <table style="font-size:8.5pt;">
+            <thead><tr><th>Control Dimension</th><th style="text-align:center;">Baseline</th><th style="text-align:center;">Target</th><th>Hard Financial Mechanism</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Maverick PO Prevention</strong></td><td style="text-align:center;">{svg_harvey(25, 16, '#C2410C')}</td><td style="text-align:center;">{svg_harvey(100, 16, '#0F766E')}</td><td>ERP hard block &gt; SAR 25k without contract</td></tr>
+              <tr><td><strong>Tail-Spend E-Catalogs</strong></td><td style="text-align:center;">{svg_harvey(25, 16, '#C2410C')}</td><td style="text-align:center;">{svg_harvey(75, 16, '#0F172A')}</td><td>Collapse 123 micro-vendors into 2 catalogs</td></tr>
+              <tr><td><strong>Inter-Regional Rate Cards</strong></td><td style="text-align:center;">{svg_harvey(50, 16, '#92400E')}</td><td style="text-align:center;">{svg_harvey(100, 16, '#0F766E')}</td><td>Unified SKU pricing across all 4 regions</td></tr>
+              <tr><td><strong>LCGPA Supplier Telemetry</strong></td><td style="text-align:center;">{svg_harvey(50, 16, '#92400E')}</td><td style="text-align:center;">{svg_harvey(75, 16, '#0F172A')}</td><td>Mandatory Saudi SME weightage in RFPs</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="box" style="padding:7px 9px;font-size:8pt;color:#334155;">
+          <strong>Harvey Legend:</strong> {svg_harvey(100, 13, '#0F766E')} Institutionalized · {svg_harvey(75, 13, '#0F172A')} Target Wave · {svg_harvey(50, 13, '#92400E')} Partial · {svg_harvey(25, 13, '#C2410C')} Leakage Gap
+        </div>
+      </div>
     </div>
     """))
 
@@ -228,11 +461,24 @@ def build_html(data: dict, models: dict) -> str:
         f"<tr><td><strong>{e(r['name_en'])}</strong></td><td class='num'>{r['poCount']:,}</td><td class='num'>SAR {r['spendM']:.1f}M</td><td class='num'>SAR {r['maverickM']:.1f}M</td><td class='num'><span class='pill p-cp'>{r['maverickPct']}%</span></td><td class='num'>{r['lcgpaPct']}%</td></tr>"
         for r in regs
     )
-    slides.append(slide_wrap(6, "Maverick & Regional Leakage", "Outlying regions exhibit up to 44% off-contract maverick purchasing, nearly 2x Riyadh HQ rates", f"""
-    <table><thead><tr><th>KSA Region</th><th>PO Count</th><th>Spend</th><th>Maverick Spend</th><th>Maverick Rate</th><th>Baseline LCGPA</th></tr></thead><tbody>{reg_rows}</tbody></table>
-    <div style="display:grid;grid-template-columns:2.2fr 1fr;gap:12px;align-items:stretch;">
-      <div class="box"><strong>Diagnosis:</strong> While Riyadh HQ holds ~44% of spend with tighter contract discipline, outlying branches rely on ad-hoc local POs. Deploying a unified ERP punchout catalog immediately curbs regional price dispersion.</div>
-      <div style="border-radius:8px;overflow:hidden;border:1px solid #CBD5E1;height:28mm;position:relative;"><img src="../assets/spend-diorama.jpg" alt="Supply Chain Conceptual Visual" style="width:100%;height:100%;object-fit:cover;display:block;"><span style="position:absolute;bottom:3px;right:5px;font-size:6.5pt;color:#E2E8F0;background:rgba(15,23,42,0.78);padding:1px 5px;border-radius:4px;">Conceptual Visual</span></div>
+    high_mav_reg = max(regs, key=lambda r: r["maverickPct"])
+    top_sp_reg = max(regs, key=lambda r: r["spendM"])
+    slides.append(slide_wrap(6, "Maverick & Supply-Chain Footprint", f"{high_mav_reg['name_en']} hits {high_mav_reg['maverickPct']}% maverick purchasing, nearly 2x Riyadh HQ contract discipline", f"""
+    <div style="display:grid;grid-template-columns:1.35fr 1fr;gap:12px;align-items:stretch;">
+      <div style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+        <table><thead><tr><th>KSA Region</th><th>POs</th><th>Spend</th><th>Maverick</th><th>Mav Rate</th><th>LCGPA</th></tr></thead><tbody>{reg_rows}</tbody></table>
+        <div class="box"><strong>Logistics &amp; Network Diagnosis:</strong> {e(top_sp_reg['name_en'])} concentrates SAR {top_sp_reg['spendM']:.1f}M with tighter contract compliance, whereas peripheral corridors rely on ad-hoc POs. Unified Red Sea &amp; Gulf Rail framework catalogs cut regional dispersion immediately.</div>
+      </div>
+      <div class="box-white" style="display:flex;flex-direction:column;justify-content:space-between;padding:10px 12px;">
+        <div style="position:relative;border-radius:8px;overflow:hidden;border:1px solid #CBD5E1;height:56mm;background:#020617;">
+          <img src="../assets/earth-night-capture.jpg" alt="KSA Night Logistics Supply Network" style="width:100%;height:100%;object-fit:cover;display:block;">
+          <span style="position:absolute;bottom:5px;right:7px;font-size:7pt;color:#E2E8F0;background:rgba(2,6,23,0.82);padding:2px 7px;border-radius:4px;">Conceptual Visual · Night Supply Corridors</span>
+        </div>
+        <div class="grid-2-eq" style="gap:8px;margin-top:8px;">
+          <div class="box b-teal" style="padding:7px 9px;font-size:8.2pt;"><strong style="color:#0F766E;">Primary Corridor</strong><br>Jeddah–Yanbu–Riyadh &amp; Dammam–Jubail–Riyadh rail/port backbone.</div>
+          <div class="box b-cop" style="padding:7px 9px;font-size:8.2pt;"><strong style="color:#C2410C;">Hotspot Priority</strong><br>{e(high_mav_reg['name_en'])} ({high_mav_reg['maverickPct']}% Mav) targeted first for ERP punchout lock.</div>
+        </div>
+      </div>
     </div>
     """))
 
@@ -271,7 +517,8 @@ def build_html(data: dict, models: dict) -> str:
         f"<div class='box b-teal'><div class='pill p-tl' style='margin-bottom:6px;'>{w['wave'].upper()}</div><div class='big-num num' style='font-size:18pt;color:#059669;'>SAR {w['savingsM']:.1f}M</div><div style='font-size:9pt;color:#334155;'><strong>{w['count']} Categories</strong> · SAR {w['spendM']:.1f}M Spend</div></div>"
         for w in waves
     )
-    slides.append(slide_wrap(10, "Implementation Roadmap · Wave 1–3", "Phased 16-week sourcing roadmap delivers 60% of savings in Wave 1 & Wave 2 quick wins", f"""
+    slides.append(slide_wrap(10, "Implementation Roadmap · Wave 1–3", "Phased 16-week chevron sourcing roadmap delivers SAR 41.2M cost-out led by Wave 1 & Wave 2 quick wins", f"""
+    {svg_chevrons()}
     <div class="grid-3">{w_rows}</div>
     <div class="box-white"><h3 style="margin:0 0 6px;font-size:10.5pt;">16-Week Execution Milestones</h3><ul class="clean">
       <li><strong>Weeks 1–4 (Wave 1):</strong> Enforce ERP PO block &gt; SAR 25k; launch FM &amp; Industrial MRO regional RFPs.</li>

@@ -18,7 +18,16 @@
     sim: { maverickCapturePct: 65, tailConsolidationPct: 60, priceHarmonizationPct: 65, lcgpaTargetPct: 65 }
   };
 
-  var earthHero = null;
+  var earthHero = null, presentIdx = 0;
+  var CORRIDORS = [
+    { from: [21.4858, 39.1925], to: [24.0895, 38.0618], col: '#2DD4BF', dash: '', w: 2.2 },
+    { from: [24.0895, 38.0618], to: [24.7136, 46.6753], col: '#2DD4BF', dash: '', w: 2.2 },
+    { from: [26.4207, 50.0888], to: [27.0174, 49.6583], col: '#34D399', dash: '', w: 2.2 },
+    { from: [27.0174, 49.6583], to: [24.7136, 46.6753], col: '#34D399', dash: '', w: 2.2 },
+    { from: [24.7136, 46.6753], to: [26.3260, 43.9750], col: '#FBBF24', dash: '5,4', w: 1.7 },
+    { from: [24.7136, 46.6753], to: [28.3835, 36.5662], col: '#FBBF24', dash: '5,4', w: 1.7 },
+    { from: [24.7136, 46.6753], to: [18.2164, 42.5053], col: '#FBBF24', dash: '5,4', w: 1.7 }
+  ];
   var SPEND_HUBS = [
     { id: 'HUB-RYD', city: 'الرياض', name_en: 'Riyadh HQ Hub', name_ar: 'الرياض (المقر الرئيسي)', regId: 'REG-RYD' },
     { id: 'HUB-DMM', city: 'الدمام', name_en: 'Dammam Logistics Hub', name_ar: 'الدمام (المركز اللوجستي)', regId: 'REG-EST' },
@@ -42,15 +51,31 @@
     if (btn) btn.textContent = th === 'dark' ? t('themeLight') : t('themeDark');
   }
 
+  function drawSupplyArcs(proj, w, h) {
+    var svg = document.getElementById('supplyArcsSvg');
+    if (!svg || !proj) return;
+    svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+    var out = ['<defs><filter id="spGlow"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>'];
+    CORRIDORS.forEach(function (c) {
+      var a = proj(c.from[0], c.from[1]), b = proj(c.to[0], c.to[1]);
+      if (!a || !b || a.z < 0.08 || b.z < 0.08) return;
+      var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2 - Math.hypot(b.x - a.x, b.y - a.y) * 0.22;
+      var dash = c.dash ? ' stroke-dasharray="' + c.dash + '"' : '';
+      out.push('<path d="M' + a.x.toFixed(1) + ',' + a.y.toFixed(1) + ' Q' + mx.toFixed(1) + ',' + my.toFixed(1) + ' ' + b.x.toFixed(1) + ',' + b.y.toFixed(1) + '" fill="none" stroke="' + c.col + '" stroke-width="' + c.w + '" stroke-opacity="0.82"' + dash + ' filter="url(#spGlow)"/>');
+    });
+    svg.innerHTML = out.join('');
+  }
+
   function initGlobe(model) {
     var host = document.getElementById('earthGlobe');
     if (!host || !root.EarthHero) return;
     earthHero = root.EarthHero.create(host, {
       assets: 'assets/earth/',
-      view: 'header', mode: 'live', border: true, cities: 'major',
+      view: 'header', mode: 'night', border: true, cities: 'major',
       labels: true, drag: true, wheel: false, intro: 'subtle', pulse: true,
       poster: 'assets/hero-spend-supply.jpg',
       events: buildHubEvents(model),
+      onProject: drawSupplyArcs,
       onEvent: function (ev) { if (ev && earthHero) { earthHero.go(ev.city); earthHero.select(ev.id); } }
     });
     if (!earthHero || !earthHero.ok) earthHero = null;
@@ -243,6 +268,13 @@
     var model = Engine.computeSpend(data, state.filters, state.sim);
     document.getElementById('answerText').textContent = field(model, 'headline');
     renderKpis(model);
+    if (Charts.renderSpendSankey) {
+      Charts.renderSpendSankey(document.getElementById('spendSankeyChart'), model, state.lang, state.filters.quadrant, function (q) {
+        state.filters.quadrant = state.filters.quadrant === q ? 'ALL' : q;
+        document.getElementById('filterQuadrant').value = state.filters.quadrant;
+        renderAll();
+      });
+    }
     Charts.renderWaterfall(document.getElementById('waterfallChart'), model, state.lang);
     Charts.renderSpendTrajectory(document.getElementById('spendTrajectoryChart'), model, state.horizonMonths);
     Charts.renderKraljic(document.getElementById('overviewKraljicChart'), model, state.lang, openDrawer);
@@ -256,6 +288,85 @@
     renderMethodology(model);
     if (earthHero) earthHero.setEvents(buildHubEvents(model));
     if (root.SpendMotion) root.SpendMotion.animateChartBars(document.getElementById('tab-overview'));
+    if (root.gsap && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+      document.querySelectorAll('#kpiGrid .kpi-num').forEach(function (el) {
+        var txt = el.textContent || '', m = txt.match(/([\d.]+)/);
+        if (!m) return;
+        var tgt = parseFloat(m[1]), obj = { v: 0 };
+        root.gsap.to(obj, { v: tgt, duration: 0.5, ease: 'power2.out', onUpdate: function () { el.textContent = txt.replace(m[1], obj.v.toFixed(txt.indexOf('.') >= 0 ? 1 : 0)); } });
+      });
+    }
+  }
+
+  function renderPresentSlide(idx) {
+    var model = Engine.computeSpend(data, state.filters, state.sim), k = model.kpis;
+    var stage = document.getElementById('presentStage');
+    var slides = [
+      {
+        topic: '01 · Answer-First Spend Diagnostic',
+        title: 'SAR ' + k.maverickM.toFixed(1) + 'M Maverick Exposure vs. SAR ' + k.totalSavingsM.toFixed(1) + 'M Cost-Out',
+        sub: field(model, 'headline'),
+        render: function (el) {
+          el.innerHTML = '<div class="flash-grid" style="margin:8px 0 16px;">' +
+            '<div class="flash-box"><div class="kpi-label">' + esc(t('kpiGrossSpend')) + '</div><div class="kpi-num num">SAR ' + k.grossSpendM.toFixed(1) + 'M</div></div>' +
+            '<div class="flash-box"><div class="kpi-label">' + esc(t('kpiMaverick')) + '</div><div class="kpi-num num copper">SAR ' + k.maverickM.toFixed(1) + 'M</div></div>' +
+            '<div class="flash-box"><div class="kpi-label">' + esc(t('kpiSavings')) + '</div><div class="kpi-num num emerald">SAR ' + k.totalSavingsM.toFixed(1) + 'M</div></div>' +
+            '<div class="flash-box"><div class="kpi-label">' + esc(t('kpiLcgpa')) + '</div><div class="kpi-num num teal">' + k.simLcgpaPct + '%</div></div></div>' +
+            '<div id="presChart0" class="chart-box"></div>';
+          Charts.renderWaterfall(document.getElementById('presChart0'), model, state.lang);
+        }
+      },
+      {
+        topic: '02 · End-to-End Spend Flow Sankey',
+        title: 'Spend Discipline Flow Across Kraljic Quadrants',
+        sub: 'Tracing compliant vs. maverick spend from category portfolios into net savings.',
+        render: function (el) { el.innerHTML = '<div id="presChart1" class="chart-box"></div>'; Charts.renderSpendSankey(document.getElementById('presChart1'), model, state.lang, state.filters.quadrant, null); }
+      },
+      {
+        topic: '03 · Kraljic 2×2 Sourcing Matrix',
+        title: 'Supply Risk vs. Profit Impact Positioning',
+        sub: 'Bubble area reflects annualized SAR spend across 8 MECE procurement categories.',
+        render: function (el) { el.innerHTML = '<div id="presChart2" class="chart-box"></div>'; Charts.renderKraljic(document.getElementById('presChart2'), model, state.lang, openDrawer); }
+      },
+      {
+        topic: '04 · 12-Month Savings Trajectory',
+        title: 'Cumulative Cost-Out Run-Rate & Maverick Recovery',
+        sub: 'Reconciled Wave 1–3 delivery curve over the 12-month sourcing horizon.',
+        render: function (el) { el.innerHTML = '<div id="presChart3" class="chart-box"></div>'; Charts.renderSpendTrajectory(document.getElementById('presChart3'), model, state.horizonMonths); }
+      },
+      {
+        topic: '05 · LCGPA Local Content Speedometer',
+        title: 'National Content Uplift (+SAR ' + k.localShiftM.toFixed(1) + 'M Shift)',
+        sub: 'Moving weighted portfolio LCGPA from ' + k.baseLcgpaPct + '% baseline toward ' + k.simLcgpaPct + '% target.',
+        render: function (el) { el.innerHTML = '<div id="presChart4" class="chart-box"></div>'; Charts.renderLcgpaGauge(document.getElementById('presChart4'), model, state.lang); }
+      },
+      {
+        topic: '06 · Wave 1–3 Execution Roadmap',
+        title: '16-Week Cost-Out Rollout & Category Allocation',
+        sub: 'Quick-win PO controls in Weeks 1–4 paired with tail catalogs & strategic tenders.',
+        render: function (el) {
+          el.innerHTML = '<table><thead><tr><th>Wave</th><th>Categories</th><th>Analyzed Spend</th><th>Projected Cost-Out</th></tr></thead><tbody>' +
+            model.waveRollup.map(function (w) { return '<tr><td><strong>' + w.wave + '</strong></td><td class="num">' + w.count + '</td><td class="num">SAR ' + w.spendM.toFixed(1) + 'M</td><td class="num" style="color:var(--s-accent);font-weight:700;">SAR ' + w.savingsM.toFixed(1) + 'M</td></tr>'; }).join('') +
+            '</tbody></table>';
+        }
+      }
+    ];
+    presentIdx = (idx + slides.length) % slides.length;
+    var s = slides[presentIdx];
+    document.getElementById('presentCounter').textContent = (presentIdx + 1) + ' / ' + slides.length;
+    document.getElementById('presentTopic').textContent = s.topic;
+    stage.innerHTML = '<h2 class="present-title">' + esc(s.title) + '</h2><p class="present-sub">' + esc(s.sub) + '</p><div id="presentBody"></div>';
+    s.render(document.getElementById('presentBody'));
+  }
+
+  function openPresentMode() {
+    document.getElementById('presentModal').classList.add('open');
+    document.getElementById('presentModal').setAttribute('aria-hidden', 'false');
+    renderPresentSlide(0);
+  }
+  function closePresentMode() {
+    document.getElementById('presentModal').classList.remove('open');
+    document.getElementById('presentModal').setAttribute('aria-hidden', 'true');
   }
 
   function syncSliders() {
@@ -307,8 +418,20 @@
       });
     });
     document.getElementById('btnFlashReport').addEventListener('click', openFlashReport);
+    document.getElementById('btnPresentMode').addEventListener('click', openPresentMode);
+    document.getElementById('btnPresPrev').addEventListener('click', function () { renderPresentSlide(presentIdx - 1); });
+    document.getElementById('btnPresNext').addEventListener('click', function () { renderPresentSlide(presentIdx + 1); });
+    document.getElementById('btnPresClose').addEventListener('click', closePresentMode);
+    document.addEventListener('keydown', function (ev) {
+      var m = document.getElementById('presentModal');
+      if (!m || !m.classList.contains('open')) return;
+      if (ev.key === 'Escape') closePresentMode();
+      else if (ev.key === 'ArrowRight') renderPresentSlide(presentIdx + 1);
+      else if (ev.key === 'ArrowLeft') renderPresentSlide(presentIdx - 1);
+    });
     document.getElementById('catDrawerBackdrop').addEventListener('click', function (e) { if (e.target === e.currentTarget) e.currentTarget.classList.remove('open'); });
     document.getElementById('flashModal').addEventListener('click', function (e) { if (e.target === e.currentTarget) e.currentTarget.classList.remove('open'); });
+    document.getElementById('presentModal').addEventListener('click', function (e) { if (e.target === e.currentTarget) closePresentMode(); });
   }
 
   applyTheme(state.theme);
