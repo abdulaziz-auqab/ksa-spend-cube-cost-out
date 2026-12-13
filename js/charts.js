@@ -102,7 +102,7 @@
   function renderCategoryBars(container, model, lang, onSelectCat) {
     var cats = model.categories.slice().sort(function (a, b) { return b.spendM - a.spendM; });
     var maxSp = Math.max(20, cats.length ? cats[0].spendM : 120);
-    var W = 540, rowH = 38, padL = 165, padR = 82, padT = 10;
+    var W = 560, rowH = 38, padL = 165, padR = 110, padT = 10;
     var H = padT + cats.length * rowH + 22;
     var barArea = W - padL - padR;
 
