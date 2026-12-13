@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KSA Spend Cube &amp; Cost-Out Diagnostic | Abdulaziz Alharbi</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230F172A'/%3E%3Cpath d='M8 22L13 10L17 18L21 12L25 22' stroke='%230F766E' stroke-width='3' fill='none'/%3E%3C/svg%3E">
+  <meta name="description" content="10,000-PO Procurement Analytics, Kraljic 2x2 Sourcing Matrix, LCGPA Local Content &amp; Cost-Out Waterfall.">
+  <meta property="og:image" content="assets/banners/spend-social-banner-1280x640.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-top">
+          <h1 class="brand-title" id="appTitle">KSA Spend Cube &amp; Cost-Out Diagnostic</h1>
+          <span class="pill-badge" id="syntheticBadge">Illustrative / Synthetic KSA Dataset</span>
+        </div>
+        <p class="brand-sub" id="appSubtitle">10,000-PO Procurement Analytics, Kraljic 2x2 Sourcing Matrix, LCGPA Local Content &amp; Savings Waterfall</p>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" class="btn btn-primary" id="btnFlashReport">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          <span data-i18n="btnFlashReport">Procurement Flash Report</span>
+        </button>
+        <a class="btn btn-outline-light" href="docs/KSA_Spend_Cube_Executive_Deck.pdf" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span data-i18n="btnDeck">10-Slide Sourcing Deck (PDF)</span>
+        </a>
+        <button type="button" class="btn btn-outline-light" id="btnLangToggle">العربية</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="answer-banner">
+      <div class="answer-kicker" data-i18n="answerFirstLabel">ANSWER-FIRST PROCUREMENT DIAGNOSTIC</div>
+      <p class="answer-text" id="answerText">Loading...</p>
+    </section>
+
+    <section class="filter-bar">
+      <div class="filter-group">
+        <label for="filterQuadrant" data-i18n="filterQuadrant">Kraljic Quadrant</label>
+        <select id="filterQuadrant"></select>
+      </div>
+      <div class="filter-group">
+        <label for="filterWave" data-i18n="filterWave">Sourcing Wave</label>
+        <select id="filterWave"></select>
+      </div>
+      <div class="filter-group" style="flex:1;min-width:190px;">
+        <label for="filterSearch" data-i18n="filterSearch">Search categories...</label>
+        <input id="filterSearch" type="search">
+      </div>
+      <div class="filter-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="btnResetFilters" data-i18n="resetFilters">Reset Filters</button>
+      </div>
+    </section>
+
+    <section class="kpi-grid" id="kpiGrid"></section>
+
+    <nav class="tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="overview" data-i18n="tabOverview">Overview &amp; Savings Bridge</button>
+      <button type="button" class="tab-btn" data-tab="kraljic" data-i18n="tabKraljic">Kraljic 2×2 &amp; Playbooks</button>
+      <button type="button" class="tab-btn" data-tab="simulator" data-i18n="tabSimulator">Negotiation &amp; LCGPA Simulator</button>
+      <button type="button" class="tab-btn" data-tab="vendors" data-i18n="tabVendors">Maverick, Regions &amp; Vendors</button>
+      <button type="button" class="tab-btn" data-tab="methodology" data-i18n="tabMethodology">Methodology &amp; Context</button>
+    </nav>
+
+    <section class="tab-panel active" id="tab-overview">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><div><h2 class="card-title" data-i18n="secWaterfall"></h2><p class="card-sub" data-i18n="secWaterfallSub"></p></div></div>
+          <div class="chart-box" id="waterfallChart"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><h2 class="card-title" data-i18n="secCategorySpend"></h2><p class="card-sub" data-i18n="secCategorySpendSub"></p></div></div>
+          <div class="chart-box" id="categoryBarsChart"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="tab-panel" id="tab-kraljic">
+      <div class="card">
+        <div class="card-head"><div><h2 class="card-title" data-i18n="kraljicTitle"></h2><p class="card-sub" data-i18n="kraljicSub"></p></div></div>
+        <div class="chart-box" id="kraljicChart"></div>
+      </div>
+      <div class="card">
+        <div class="table-wrap" id="kraljicTable"></div>
+      </div>
+    </section>
+
+    <section class="tab-panel" id="tab-simulator">
+      <div class="card">
+        <div class="card-head"><div><h2 class="card-title" data-i18n="simTitle"></h2><p class="card-sub" data-i18n="simSub"></p></div></div>
+        <div style="margin-bottom:8px;font-size:12px;font-weight:700;" data-i18n="simPresets"></div>
+        <div class="preset-row">
+          <button type="button" class="btn btn-ghost btn-sm preset-btn" data-preset="cons" data-i18n="presetConservative"></button>
+          <button type="button" class="btn btn-ghost btn-sm preset-btn" data-preset="bal" data-i18n="presetBalanced"></button>
+          <button type="button" class="btn btn-ghost btn-sm preset-btn" data-preset="agg" data-i18n="presetAggressive"></button>
+        </div>
+        <div class="sim-controls-grid">
+          <div class="control-box"><div class="control-head"><label for="slMav" data-i18n="slMaverick"></label><span class="num badge badge-teal" id="slMavVal">65%</span></div><input id="slMav" type="range" min="0" max="95" step="5" value="65"></div>
+          <div class="control-box"><div class="control-head"><label for="slTail" data-i18n="slTail"></label><span class="num badge badge-teal" id="slTailVal">60%</span></div><input id="slTail" type="range" min="0" max="90" step="5" value="60"></div>
+          <div class="control-box"><div class="control-head"><label for="slPrice" data-i18n="slPrice"></label><span class="num badge badge-teal" id="slPriceVal">65%</span></div><input id="slPrice" type="range" min="0" max="95" step="5" value="65"></div>
+          <div class="control-box"><div class="control-head"><label for="slLcgpa" data-i18n="slLcgpa"></label><span class="num badge badge-teal" id="slLcgpaVal">65%</span></div><input id="slLcgpa" type="range" min="54" max="80" step="1" value="65"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2 class="card-title" data-i18n="simCompareTitle"></h2></div>
+        <div class="table-wrap" id="simCompareTable"></div>
+      </div>
+    </section>
+
+    <section class="tab-panel" id="tab-vendors">
+      <div class="card">
+        <div class="region-visual-strip">
+          <div><h3 data-i18n="regVisualTitle"></h3><p data-i18n="regVisualSub"></p></div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <img src="assets/spend-diorama.jpg" alt="Supply Chain Architecture Conceptual Visual" style="width:96px;height:54px;object-fit:cover;border-radius:6px;border:1px solid rgba(255,255,255,0.28);">
+            <span class="pill-badge">Conceptual Visual</span>
+          </div>
+        </div>
+        <div class="card-head"><h2 class="card-title" data-i18n="regTitle"></h2></div>
+        <div class="table-wrap" id="regionsTable"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2 class="card-title" data-i18n="vendorTitle"></h2></div>
+        <div class="table-wrap" id="vendorsTable"></div>
+      </div>
+    </section>
+
+    <section class="tab-panel" id="tab-methodology">
+      <div class="card">
+        <div class="card-head"><h2 class="card-title" data-i18n="methTitle"></h2></div>
+        <div class="table-wrap" id="wavesTable"></div>
+      </div>
+      <div class="grid-2-eq">
+        <div class="card"><ul id="formulaList" style="margin:0;padding-inline-start:20px;display:grid;gap:8px;color:var(--muted);"></ul></div>
+        <div class="card">
+          <div class="card-head"><h2 class="card-title" id="authorCardTitle"></h2></div>
+          <div class="conceptual-card">
+            <img src="assets/hero-spend-supply.jpg" alt="KSA Industrial Port Conceptual Visual">
+            <span class="conceptual-tag">Conceptual Visual</span>
+          </div>
+          <p id="authorSummary" style="margin-top:0;"></p>
+          <p id="disclaimerBox" style="padding:10px 12px;background:var(--surface-alt);border-radius:6px;font-size:12.5px;color:var(--muted);"></p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
+            <a class="btn btn-primary btn-sm" href="docs/KSA_Spend_Cube_Executive_Deck.pdf" target="_blank" rel="noopener" data-i18n="btnDeck"></a>
+            <a class="btn btn-ghost btn-sm" href="https://abdulaziz-auqab.github.io/project/" target="_blank" rel="noopener">Portfolio</a>
+            <a class="btn btn-ghost btn-sm" href="mailto:abdulaziz.au.alharbi@gmail.com">abdulaziz.au.alharbi@gmail.com</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span id="footerDisclaimer"></span>
+    <span>Abdulaziz Auqab Alharbi · abdulaziz.au.alharbi@gmail.com · +966 54 527 2673</span>
+  </footer>
+
+  <div class="drawer-backdrop" id="catDrawerBackdrop"><aside class="drawer" id="catDrawer"></aside></div>
+  <div class="modal-backdrop" id="flashModal"><div class="modal-card" id="flashModalContent"></div></div>
+  <div class="chart-tooltip" id="chartTooltip" role="tooltip" aria-hidden="true"></div>
+
+  <script src="js/vendor/gsap.min.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/motion.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
