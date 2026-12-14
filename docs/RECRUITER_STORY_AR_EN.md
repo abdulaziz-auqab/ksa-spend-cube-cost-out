@@ -8,12 +8,12 @@
 ## 1. The 60-Second Procurement & Cost-Out Story
 
 ### English (BCG Inverto, Kearney, Oliver Wyman, PwC / Deloitte Supply Chain)
-> "Across 7+ years handling purchase requests, supplier coordination, and administrative operations in Saudi Arabia, I saw how organizations lose millions not in unit negotiations, but through off-contract Maverick POs, fragmented tail suppliers, and regional price variance.
+> "In procurement workflows, supplier coordination, and administrative operations in Saudi Arabia, organizations often lose value not in headline unit negotiations, but through off-contract Maverick POs, fragmented tail suppliers, and regional price variance.
 >
 > To demonstrate how I diagnose and close those leaks systematically, I built the **KSA Spend Cube & Cost-Out Diagnostic**: a deterministic 10,000-PO spend engine (~SAR 498.4M synthetic KSA dataset) featuring a Kraljic 2×2 matrix, LCGPA local-content uplift simulator, and an automated 10-slide sourcing roadmap deck."
 
 ### العربية
-> «خلال أكثر من 7 سنوات في رفع طلبات الشراء والتنسيق مع الموردين والعمليات الإدارية في المملكة، لاحظت أن أكبر هدر للميزانيات يحدث بسبب الشراء المباشر خارج العقود الإطارية وتشتت الموردين الصغار وتفاوت الأسعار بين المناطق.
+> «في إجراءات المشتريات والتنسيق مع الموردين والعمليات الإدارية في المملكة، يحدث أكبر هدر للميزانيات غالباً بسبب الشراء المباشر خارج العقود الإطارية وتشتت الموردين الصغار وتفاوت الأسعار بين المناطق.
 >
 > لذلك صممتُ **مكعب تحليل الإنفاق وخفض التكاليف (`KSA Spend Cube`)** على 10,000 أمر شراء استرشادي (~498.4 مليون ريال) يدمج مصفوفة كراليك 2×2 ومحاكي التفاوض والمحتوى المحلي (`LCGPA`) وعرضاً تنفيذياً من 10 شرائح بموجات التنفيذ.»
 
