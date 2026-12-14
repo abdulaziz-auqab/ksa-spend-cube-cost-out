@@ -63,8 +63,8 @@
       </div>
       <div class="trust-downloads">
         <a class="dl-pill" id="btnExportCsv" href="#" download="ksa_spend_cube_snapshot.csv">Download CSV</a>
-        <a class="dl-pill" href="data/spend_dataset.json" download="spend_dataset.json">Download JSON</a>
-        <a class="dl-pill" href="docs/KSA_Spend_Cube_Executive_Deck.pdf" target="_blank" rel="noopener">Sourcing PDF</a>
+        <a class="dl-pill" href="data/spend_dataset.json" download="spend_dataset.json" data-i18n="dlJson">Download JSON</a>
+        <a class="dl-pill" href="docs/KSA_Spend_Cube_Executive_Deck.pdf" target="_blank" rel="noopener" data-i18n="dlPdf">Sourcing PDF</a>
       </div>
     </div>
   </div>
@@ -143,7 +143,7 @@
         <div class="card">
           <div class="card-head"><div><h2 class="card-title" data-i18n="secLcgpaGauge">LCGPA Local Content Speedometer &amp; Regional Exposure</h2><p class="card-sub" data-i18n="secLcgpaGaugeSub"></p></div></div>
           <div class="chart-box" id="lcgpaGaugeChart"></div>
-          <div class="card-foot"><span data-i18n="chartSrcNote">Source: Spend Engine Diagnostic · Last updated 2026-12-13</span><span>LCGPA Scale: 0–100%</span></div>
+          <div class="card-foot"><span data-i18n="chartSrcNote">Source: Spend Engine Diagnostic · Last updated 2026-12-13</span><span data-i18n="lcgpaScaleNote">LCGPA Scale: 0–100%</span></div>
         </div>
       </div>
 
@@ -197,7 +197,7 @@
           <div><h3 data-i18n="regVisualTitle"></h3><p data-i18n="regVisualSub"></p></div>
           <div style="display:flex;align-items:center;gap:8px;">
             <img src="assets/spend-diorama.jpg" alt="Supply Chain Architecture Conceptual Visual" style="width:96px;height:54px;object-fit:cover;border-radius:6px;border:1px solid rgba(255,255,255,0.28);">
-            <span class="pill-badge">Conceptual Visual</span>
+            <span class="pill-badge" data-i18n="conceptualVisual">Conceptual Visual</span>
           </div>
         </div>
         <div class="card-head"><h2 class="card-title" data-i18n="regTitle"></h2></div>
@@ -220,13 +220,13 @@
           <div class="card-head"><h2 class="card-title" id="authorCardTitle"></h2></div>
           <div class="conceptual-card">
             <img src="assets/hero-spend-supply.jpg" alt="KSA Industrial Port Conceptual Visual">
-            <span class="conceptual-tag">Conceptual Visual</span>
+            <span class="conceptual-tag" data-i18n="conceptualVisual">Conceptual Visual</span>
           </div>
           <p id="authorSummary" style="margin-top:0;font-size:var(--p-fs-sm);"></p>
           <p id="disclaimerBox" style="padding:10px 12px;background:var(--s-surface-alt);border-radius:6px;font-size:var(--p-fs-xs);color:var(--s-muted);"></p>
           <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
             <a class="btn btn-primary btn-sm" href="docs/KSA_Spend_Cube_Executive_Deck.pdf" target="_blank" rel="noopener" data-i18n="btnDeck"></a>
-            <a class="btn btn-ghost btn-sm" href="https://abdulaziz-auqab.github.io/project/" target="_blank" rel="noopener">Portfolio</a>
+            <a class="btn btn-ghost btn-sm" href="https://abdulaziz-auqab.github.io/project/" target="_blank" rel="noopener" data-i18n="portfolioLink">Portfolio</a>
             <a class="btn btn-ghost btn-sm" href="mailto:abdulaziz.au.alharbi@gmail.com">abdulaziz.au.alharbi@gmail.com</a>
           </div>
         </div>
@@ -248,10 +248,10 @@
         <span style="font-size:var(--p-fs-sm);font-weight:600;" id="presentTopic">Spend Cube Executive Brief (Live Interactive Mode)</span>
       </div>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-        <button type="button" class="btn btn-outline-light btn-sm" id="btnPresPrev">← Prev</button>
-        <button type="button" class="btn btn-outline-light btn-sm" id="btnPresNext">Next →</button>
-        <a class="btn btn-primary btn-sm" href="docs/KSA_Spend_Cube_Executive_Deck.pdf" target="_blank" rel="noopener">10-Slide Sourcing Deck (PDF)</a>
-        <button type="button" class="btn btn-outline-light btn-sm" id="btnPresClose">Close (Esc)</button>
+        <button type="button" class="btn btn-outline-light btn-sm" id="btnPresPrev" data-i18n="presPrev">← Prev</button>
+        <button type="button" class="btn btn-outline-light btn-sm" id="btnPresNext" data-i18n="presNext">Next →</button>
+        <a class="btn btn-primary btn-sm" href="docs/KSA_Spend_Cube_Executive_Deck.pdf" target="_blank" rel="noopener" data-i18n="btnDeck">10-Slide Sourcing Deck (PDF)</a>
+        <button type="button" class="btn btn-outline-light btn-sm" id="btnPresClose" data-i18n="presClose">Close (Esc)</button>
       </div>
     </div>
     <div class="present-stage" id="presentStage"></div>
